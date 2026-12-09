@@ -104,6 +104,11 @@ def train_one(run_dir: Path, cfg: RewardConfig, timesteps: int, seed: int, n_env
             st.write_text(json.dumps(s, indent=2), encoding="utf-8")
 
     model.save(run_dir / "final.zip")
+    st = run_dir / "status.json"
+    if st.exists():
+        s = json.loads(st.read_text(encoding="utf-8"))
+        s["state"] = "evaluating"
+        st.write_text(json.dumps(s, indent=2), encoding="utf-8")
     agent = Agent(model, recurrent=algo == "recurrent_ppo")
     results = evaluate_agent(agent, cfg, EVAL_CONDITIONS, n_episodes=100, seed0=10_000,
                              deterministic=True, out_dir=run_dir, run_id=run_dir.name,
