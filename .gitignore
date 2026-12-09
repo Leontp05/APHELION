@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+runs/
+results/
+tb/
+*.zip
+!tests/data/*.zip
+.streamlit/
+.env

@@ -1,0 +1,15 @@
+gymnasium[box2d]>=1.0,<2
+stable-baselines3>=2.4
+sb3-contrib
+torch            # CPU build: pip install torch --index-url https://download.pytorch.org/whl/cpu
+scikit-learn
+optuna
+anthropic
+numpy
+pandas
+matplotlib
+pillow
+pygame
+streamlit>=1.37
+tensorboard
+pytest
