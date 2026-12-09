@@ -18,10 +18,9 @@ Gymnasium's `LunarLander-v3` (Box2D), with stable-baselines3 PPO / RecurrentPPO,
 | Phase 2 — modular reward (`ShapedLander`) | done, telescoping/sum/passthrough tests |
 | Phase 3 — training pipeline, callbacks, GIF checkpoints | done |
 | Phase 4 — evaluation (`episodes.csv`, `--both-modes`), ablation CLI | done |
-| U1 — stats layer (`stats.py`), seed pools, regression snapshot | done |
-| U0 — `sb3-contrib` / Streamlit / anthropic / ObsStack assumptions | done |
-| Curriculum + domain-randomization experiments | pending (run `ablate`) |
-| Streamlit app, pygame modes, probe, reward search, shield, Golf | pending (see upgrade guide U3–U8) |
+| Phase 5 — baseline trained: 1.00 on-pad on standard, weak on wind/moon | done |
+| U1 — stats layer (`stats.py`), seed pools, regression snapshot | done || U0 — `sb3-contrib` / Streamlit / anthropic / ObsStack assumptions | done |
+| Curriculum + domain-randomization experiments | pending (run `ablate`) || Streamlit app, pygame modes, probe, reward search, shield, Golf | pending (see upgrade guide U3–U8) |
 
 ## Quick start
 
@@ -33,6 +32,27 @@ python -m pytest tests            # 97 tests
 python -m aphelion.train --preset full --timesteps 1000000 --seed 0
 python -m aphelion.ablate --presets full no_terminal hover_farm suicide --timesteps 500000
 ```
+
+## Baseline result (1M steps, seed 0, CPU ~10 min)
+
+Trained with the `full` preset at curriculum level 2 (no wind in training), evaluated on 100
+held-out episodes (seeds 10000–10099) per condition:
+
+| Condition | on-pad rate | crash | timeout | mean fuel | mean steps |
+|---|---|---|---|---|---|
+| standard | **1.00** | 0.00 | 0.00 | 35.0 | 248 |
+| noisy (σ=0.03) | 0.95 | 0.00 | 0.05 | 34.1 | 287 |
+| heavy (g=−12) | 0.80 | 0.18 | 0.01 | 37.6 | 238 |
+| mars (g=−3.8) | 0.79 | 0.02 | 0.08 | 17.6 | 421 |
+| weak_engine (0.8×) | 0.71 | 0.29 | 0.00 | 36.5 | 209 |
+| windy (15/1.5) | 0.48 | 0.34 | 0.03 | 31.9 | 284 |
+| moon (g=−1.65) | 0.48 | 0.24 | 0.14 | 9.7 | 525 |
+
+Honest reading: one seed, one run — an anecdote, not a claim. The guide's ≥0.9 on-`standard`
+target is met (100/100). The policy never saw wind during training, which is exactly why `windy`
+collapses to 0.48 — the motivation for the domain-randomization experiment (base phase 5) and the
+realism layer (upgrade U3). `moon` (g=−1.65) is far outside the training range and extrapolates
+worst, as hypothesized. Single-seed runs are anecdotes; headline claims will use 5 seeds.
 
 ## Findings so far (assumption tests, gymnasium 1.4.0 / Box2D 2.3.10)
 
