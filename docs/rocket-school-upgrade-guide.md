@@ -92,7 +92,7 @@ This phase comes first because every later experiment reports through it.
 | Training seeds, final | 0 to 4 | final reported runs (5 for headline comparisons, 3 elsewhere) |
 | Training seeds, search | 100, 101 | candidate evaluation inside the reward search and sweeps |
 | Evaluation seeds, held-out | 10000 to 10099 | all numbers in README tables (as in the base guide) |
-| Evaluation seeds, search | 20000 to 200099 | selection inside searches only |
+| Evaluation seeds, search | 20000 to 20099 | selection inside searches only |
 | Evaluation seeds, golf | 30000 to 30049 | Reward Golf scoring |
 
 ```python
