@@ -75,6 +75,25 @@ unlocked on the first user gesture, mute state persisted.
 Honest framing: the browser **replays recorded trajectories**. The physics ran in Python at
 record time; nothing is simulated or trained live in the browser.
 
+## Deploy on Vercel (two services, one project)
+
+The root [`vercel.json`](vercel.json) declares a two-service Vercel project ([services docs](https://vercel.com/docs/services)):
+
+| Service | Root | Role | Traffic |
+|---|---|---|---|
+| `web` | `web/` | Next.js mission control | **public** — the top-level rewrite `/(.*)` sends all paths here |
+| `app` | `.` | Python 3 Flask API (`api/index.py`: `/health`, `/registry`) | **internal** — no public routes |
+
+`web` declares a **service binding** to `app`: Vercel injects the internal URL as `APP_URL`, which `web/app/api/sim/route.ts` (route `/api/sim`) calls server-side. Do not set `APP_URL` yourself — bindings resolve at request time only, so the route is `force-dynamic`.
+
+Deploy steps:
+
+1. Push the **data bundle** once (~6 MB: 84 episodes + maps + time-lapse + gallery) — regenerate with `python scripts/record_episodes.py` (needs local `runs/`), then `git add web/public/data && git commit -m "web: data bundle" && git push`. Without it the site still builds; the data tabs fetch `/data/*.json` and show their error states.
+2. Import the repo on Vercel with the project root at the **repo root** — Vercel reads `vercel.json` from there and builds both services.
+3. Local preview of both services together: `vercel dev` (it injects `APP_URL`; plain `npm run dev` will answer 503 on `/api/sim` by design).
+
+The Python service installs only [`requirements-vercel.txt`](requirements-vercel.txt) (Flask): the training `requirements.txt` (torch & co.) exceeds Vercel's 250 MB function limit, so any future live-flight endpoint must stay slim or move off Vercel.
+
 ## Baseline result (1M steps, seed 0, CPU ~10 min)
 
 Trained with the `full` preset at curriculum level 2 (no wind in training), evaluated on 100
@@ -131,11 +150,12 @@ Wrapper order (inner → outer): `LunarLander → ShapedLander → Randomizer �
 `ShapedLander` sees true observations and the executed action; only the policy sees noise.
 
 Beyond the package: `tests/`, `scripts/` (`make_snapshot.py`, `random_baseline.py`,
-`record_episodes.py` for the web bundle), `docs/` (the two guides) and `web/` (the
-mission-control app). Trained `runs/`, results, TensorBoard logs and the generated
-`web/public/data` bundle are deliberately **not committed** (`.gitignore` blocks `runs/`
-and `*.zip` repo-wide) — regenerate the bundle with `python scripts/record_episodes.py`
-after training.
+`record_episodes.py` for the web bundle), `docs/` (the two guides), `api/` (the hosted
+Flask service) and `web/` (the mission-control app). Trained `runs/`, results and
+TensorBoard logs are deliberately **not committed** (`.gitignore` blocks `runs/` and
+`*.zip` repo-wide); the generated `web/public/data` bundle is committed separately from
+source — regenerate it any time with `python scripts/record_episodes.py` after training
+(see *Deploy on Vercel*).
 
 ### Disjoint seed pools (never select and report on the same data)
 
