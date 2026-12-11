@@ -3,8 +3,11 @@
 *Teach a rocket to land with reinforcement learning, reward shaping, curriculum learning and
 domain randomization — then probe whether it actually understood anything.*
 
-APHELION implements the [Rocket School build guide](#sources) and its upgrade guide on top of
-Gymnasium's `LunarLander-v3` (Box2D), with stable-baselines3 PPO / RecurrentPPO, CPU only.
+APHELION implements the [Rocket School build guide](docs/rocket-school-build-guide.md) and its
+[upgrade guide](docs/rocket-school-upgrade-guide.md) on top of Gymnasium's `LunarLander-v3`
+(Box2D), with stable-baselines3 PPO / RecurrentPPO, CPU only — and ships a custom
+**mission-control web app** (`web/`, Next.js + three.js) that replays what the trained
+policies actually learned.
 
 > Naming fact: the perihelion is the point where a spacecraft is closest to the sun; the
 > **aphelion** is where it is farthest. This project is about closing that gap — deliberately,
@@ -18,11 +21,16 @@ Gymnasium's `LunarLander-v3` (Box2D), with stable-baselines3 PPO / RecurrentPPO,
 | Phase 2 — modular reward (`ShapedLander`) | done, telescoping/sum/passthrough tests |
 | Phase 3 — training pipeline, callbacks, GIF checkpoints | done |
 | Phase 4 — evaluation (`episodes.csv`, `--both-modes`), ablation CLI | done |
-| Phase 5 — baseline trained: 1.00 on-pad on standard, weak on wind/moon | done |
-| U1 — stats layer (`stats.py`), seed pools, regression snapshot | done || U0 — `sb3-contrib` / Streamlit / anthropic / ObsStack assumptions | done |
-| Curriculum + domain-randomization experiments | pending (run `ablate`) || Streamlit app, pygame modes, probe, reward search, shield, Golf | pending (see upgrade guide U3–U8) |
+| Phase 5 — baseline trained: 0.99 on-pad on standard, weak on wind/moon | done |
+| U0 — `sb3-contrib` / Streamlit / anthropic / ObsStack assumptions | done |
+| U1 — stats layer (`stats.py`), seed pools, regression snapshot | done |
+| Mission-control web app — 3D WebGL episode replay + sound design (`web/`) | done |
+| Curriculum + domain-randomization experiments | pending (run `ablate`) |
+| pygame modes, probe, reward search, shield, Reward Golf | pending (upgrade guide U3–U8; the Streamlit plan was superseded by the web app) |
 
 ## Quick start
+
+Python (training / evaluation):
 
 ```bash
 py -3.12 -m venv .venv && .venv\Scripts\activate
@@ -33,6 +41,40 @@ python -m aphelion.train --preset full --timesteps 1000000 --seed 0
 python -m aphelion.ablate --presets full no_terminal hover_farm suicide --timesteps 500000
 ```
 
+Web app (mission control — replays real recorded episodes):
+
+```bash
+python scripts/record_episodes.py     # needs trained runs/ → writes web/public/data/
+cd web && npm install && npm run dev  # http://localhost:3000
+```
+
+## Mission control web app (`web/`)
+
+A dark, custom front end — no Streamlit. Every flight in it is a **real episode flown by the
+actual trained policy** in the Box2D simulation: `scripts/record_episodes.py` replays the four
+trained policies (`full`, `hover_farm`, `no_fuel`, `suicide` — the reference plus three
+deliberate reward-hacking demonstrations) across seven conditions (Earth, storm, Mars, Moon,
+heavy, weak engines, noisy sensors) and records frame-by-frame state, executed actions,
+per-step reward terms and terrain. Output: 84 episodes, a 21-checkpoint training time-lapse,
+action-probability maps and a 30-clip failure gallery in `web/public/data/`.
+
+Stack: Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, three.js via
+@react-three/fiber + drei, framer-motion. The sound design is **pure WebAudio synthesis** —
+filtered-noise engine rumble, RCS hisses, UI ticks and an ambient drone; no audio assets,
+unlocked on the first user gesture, mute state persisted.
+
+| Tab | What it shows |
+|---|---|
+| Flight deck | 3D WebGL replay with chase / pad / orbit cameras: main + side thruster plumes, legs that light on ground contact, dust and debris particles, telemetry HUD, scrubber, outcome stamp |
+| Reward lab | per-step reward-term bars, with weight sliders that recompute the episode's terms live in the browser — a faithful TypeScript mirror of `ShapedLander` |
+| Time-lapse | the full policy flying the same seed at 21 checkpoints from 0 → 1M steps — watch it learn to land |
+| Compare | on-pad / crash / timeout rates for 4 policies × 7 conditions, straight from each run's `final_eval.json` |
+| Policy map | 33×33 action-probability heatmaps of the full policy (burn, steer, horizontal slices) |
+| Gallery | failure-taxonomy clips mined from evaluation logs (crashes, timeouts, off-pad landings) |
+
+Honest framing: the browser **replays recorded trajectories**. The physics ran in Python at
+record time; nothing is simulated or trained live in the browser.
+
 ## Baseline result (1M steps, seed 0, CPU ~10 min)
 
 Trained with the `full` preset at curriculum level 2 (no wind in training), evaluated on 100
@@ -40,31 +82,32 @@ held-out episodes (seeds 10000–10099) per condition:
 
 | Condition | on-pad rate | crash | timeout | mean fuel | mean steps |
 |---|---|---|---|---|---|
-| standard | **1.00** | 0.00 | 0.00 | 35.0 | 248 |
-| noisy (σ=0.03) | 0.95 | 0.00 | 0.05 | 34.1 | 287 |
-| heavy (g=−12) | 0.80 | 0.18 | 0.01 | 37.6 | 238 |
-| mars (g=−3.8) | 0.79 | 0.02 | 0.08 | 17.6 | 421 |
-| weak_engine (0.8×) | 0.71 | 0.29 | 0.00 | 36.5 | 209 |
-| windy (15/1.5) | 0.48 | 0.34 | 0.03 | 31.9 | 284 |
-| moon (g=−1.65) | 0.48 | 0.24 | 0.14 | 9.7 | 525 |
+| standard | **0.99** | 0.00 | 0.01 | 38.5 | 267 |
+| noisy (σ=0.03) | 0.99 | 0.00 | 0.01 | 35.1 | 251 |
+| heavy (g=−12) | 0.97 | 0.01 | 0.00 | 42.5 | 249 |
+| mars (g=−3.8) | 0.75 | 0.07 | 0.12 | 19.9 | 447 |
+| weak_engine (0.8×) | 0.77 | 0.16 | 0.01 | 41.4 | 244 |
+| windy (15/1.5) | 0.37 | 0.40 | 0.03 | 33.9 | 302 |
+| moon (g=−1.65) | 0.55 | 0.22 | 0.13 | 11.5 | 516 |
 
 Honest reading: one seed, one run — an anecdote, not a claim. The guide's ≥0.9 on-`standard`
-target is met (100/100). The policy never saw wind during training, which is exactly why `windy`
-collapses to 0.48 — the motivation for the domain-randomization experiment (base phase 5) and the
-realism layer (upgrade U3). `moon` (g=−1.65) is far outside the training range and extrapolates
-worst, as hypothesized. Single-seed runs are anecdotes; headline claims will use 5 seeds.
+target is met (99/100). The policy never saw wind during training, which is exactly why `windy`
+collapses to 0.37, the worst condition — the motivation for the domain-randomization experiment
+(base phase 5) and the realism layer (upgrade U3). `moon` (g=−1.65) is far outside the training
+range and extrapolates poorly (0.55), as hypothesized. Single-seed runs are anecdotes; headline
+claims will use 5 seeds.
 
 ## Findings so far (assumption tests, gymnasium 1.4.0 / Box2D 2.3.10)
 
 1. **`enable_wind=True` is not a no-op at `wind_power=0`.** Two envs built with the same seed and
-   the same actions diverge from the first step. The wrapped stack therefore builds its reference
-   envs with the same flag (`tests/unit/test_env_assumptions.py::test_wind_flag_changes_dynamics_even_at_zero_power`).
+the same actions diverge from the first step. The wrapped stack therefore builds its reference
+envs with the same flag (`tests/unit/test_env_assumptions.py::test_wind_flag_changes_dynamics_even_at_zero_power`).
 2. **`env.reset()` replaces the Box2D world**, so gravity patched *before* reset is silently
-   discarded. The `Randomizer` sets gravity after `reset()`, and patches engine power *before*
-   (the env reads the module constants during `reset`/`step`).
+discarded. The `Randomizer` sets gravity after `reset()`, and patches engine power *before*
+(the env reads the module constants during `reset`/`step`).
 3. **Module-level engine constants must be read once at import.** Reading them in a wrapper's
-   `__init__` captures whatever a previous env in the same process left patched, and multipliers
-   compound. `Randomizer` keeps pristine copies and restores them in a `finally` after every step.
+`__init__` captures whatever a previous env in the same process left patched, and multipliers
+compound. `Randomizer` keeps pristine copies and restores them in a `finally` after every step.
 
 ## Architecture
 
@@ -87,6 +130,13 @@ aphelion/
 Wrapper order (inner → outer): `LunarLander → ShapedLander → Randomizer → [ObsStack] → Monitor`.
 `ShapedLander` sees true observations and the executed action; only the policy sees noise.
 
+Beyond the package: `tests/`, `scripts/` (`make_snapshot.py`, `random_baseline.py`,
+`record_episodes.py` for the web bundle), `docs/` (the two guides) and `web/` (the
+mission-control app). Trained `runs/`, results, TensorBoard logs and the generated
+`web/public/data` bundle are deliberately **not committed** (`.gitignore` blocks `runs/`
+and `*.zip` repo-wide) — regenerate the bundle with `python scripts/record_episodes.py`
+after training.
+
 ### Disjoint seed pools (never select and report on the same data)
 
 | Pool | Values | Used for |
@@ -106,9 +156,6 @@ to 1e-9; if an upgrade changes semantics, this fails first. Regenerate only deli
 
 ## Sources
 
-- `rocket-school-build-guide.md` — base specification (phases 0–8).
-- `rocket-school-upgrade-guide.md` — sections U0–U14 (statistics, realism layer, recurrent
+- `docs/rocket-school-build-guide.md` — base specification (phases 0–8).
+- `docs/rocket-school-upgrade-guide.md` — sections U0–U14 (statistics, realism layer, recurrent
   policies, LLM reward search, shield, Reward Golf).
-
-Both guides live outside the repo (user's Downloads folder); the upgrade guide is also copied to
-`D:\rocket-school-upgrade-guide.md`.
