@@ -1,0 +1,5 @@
+# Slim requirements for the hosted `app` service on Vercel (api/index.py).
+# The repo's root requirements.txt is the full RL training stack (torch + CUDA
+# wheels on Linux, stable-baselines3, tensorboard, ...) and exceeds Vercel's
+# 250 MB unzipped-function limit, so the hosted service installs only Flask.
+flask>=3.0,<4
