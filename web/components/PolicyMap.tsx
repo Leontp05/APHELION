@@ -2,7 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import type { Maps } from "@/lib/types";
-import { SectionHead, Spinner, Note } from "./ui";
+import type { FetchError } from "@/lib/data";
+import { DataMissing, SectionHead, Spinner, Note } from "./ui";
 
 const CARDS: {
   key: keyof Maps;
@@ -113,12 +114,22 @@ function MiniLegend({ mode, legend }: { mode: "prob" | "diverge"; legend: [strin
   );
 }
 
-export default function PolicyMap({ maps }: { maps: Maps | null }) {
+export default function PolicyMap({
+  maps,
+  error,
+}: {
+  maps: Maps | null;
+  error: FetchError | null;
+}) {
   if (!maps) {
     return (
       <div>
         <SectionHead index="05" kicker="Policy map" title="What the network wants to do" />
-        <Spinner label="computing maps" />
+        {error?.status === 404 ? (
+          <DataMissing label="Policy-map data" />
+        ) : (
+          <Spinner label="computing maps" />
+        )}
       </div>
     );
   }

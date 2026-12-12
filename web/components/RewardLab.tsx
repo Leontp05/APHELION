@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import type { Episode, Term } from "@/lib/types";
 import { TERM_COLORS, TERM_ORDER } from "@/lib/types";
 import { fmt } from "@/lib/data";
+import type { FetchError } from "@/lib/data";
 import { DEFAULT_CFG, recomputeTerms } from "@/lib/flight";
 import { usePlayback } from "./usePlayback";
 import { FlightView, Transport } from "./Player";
@@ -24,10 +25,13 @@ export default function RewardLab({
   episode,
   loading,
   error,
+  bundleOk,
 }: {
   episode: Episode | null;
   loading: boolean;
-  error: string | null;
+  error: FetchError | null;
+  /** null while the bundle probe is in flight; false = data bundle missing. */
+  bundleOk: boolean | null;
 }) {
   const total = episode?.frames.length ?? 0;
   const pb = usePlayback(total, { fps: 30, autoplay: true, loop: true });
@@ -76,8 +80,22 @@ export default function RewardLab({
           <div className="panel corner-brackets overflow-hidden">
             <div className="relative aspect-[3/2] w-full">
               {error && (
-                <div className="flex h-full items-center justify-center font-mono text-[12px] text-[var(--red)]">
-                  no recording available
+                <div className="flex h-full flex-col items-center justify-center gap-2 px-8 text-center font-mono text-[12px] leading-relaxed text-[var(--red)]">
+                  {bundleOk === false
+                    ? "flight data not deployed"
+                    : error.status === 404
+                      ? "no recording available"
+                      : `could not load flight (${error.message})`}
+                  {bundleOk === false ? (
+                    <span className="text-[10.5px] text-[var(--faint)]">
+                      the web/public/data bundle is missing — push it once (README: Deploy on
+                      Vercel, step 1), then redeploy
+                    </span>
+                  ) : error.status === 404 ? (
+                    <span className="text-[10.5px] text-[var(--faint)]">
+                      recorded seeds are 42, 7 and 1234 — for every policy and world
+                    </span>
+                  ) : null}
                 </div>
               )}
               {loading && !episode && <Spinner label="loading flight" />}
@@ -272,7 +290,7 @@ function CumChart({
       <path d={area} fill="url(#cumFill)" />
       <path d={path} fill="none" stroke="#ffb454" strokeWidth="1.6" />
       <line x1={x(index)} x2={x(index)} y1={4} y2={H - 4} stroke="rgba(255,255,255,0.25)" strokeDasharray="3 3" />
-      <circle cx={x(index)} cy={y(cum[index] ?? 0)} r={3.5} fill="#ffb454" stroke="#05070d" strokeWidth="1.5" />
+      <circle cx={x(index)} cy={y(cum[index] ?? 0)} r="3.5" fill="#ffb454" stroke="#05070d" strokeWidth="1.5" />
     </svg>
   );
 }

@@ -7,7 +7,7 @@ import { useGallery } from "@/lib/data";
 import { usePlayback } from "./usePlayback";
 import FlightCanvas from "./FlightCanvas";
 import { FlightView, Transport } from "./Player";
-import { SectionHead, Spinner, Note } from "./ui";
+import { DataMissing, SectionHead, Spinner, Note } from "./ui";
 
 const CAT_COLORS: Record<string, string> = {
   "too fast": "#ff5c72",
@@ -61,7 +61,7 @@ function MiniFlight({ item }: { item: GalleryItem }) {
 }
 
 export default function Gallery() {
-  const items = useGallery();
+  const { data: items, error } = useGallery();
   const [filter, setFilter] = useState<string>("all");
   const [open, setOpen] = useState<GalleryItem | null>(null);
 
@@ -69,7 +69,11 @@ export default function Gallery() {
     return (
       <div>
         <SectionHead index="06" kicker="Failure gallery" title="When it goes wrong" />
-        <Spinner label="mining failures" />
+        {error?.status === 404 ? (
+          <DataMissing label="Gallery data" />
+        ) : (
+          <Spinner label="mining failures" />
+        )}
       </div>
     );
   }
@@ -151,7 +155,7 @@ function GalleryModal({ item, onClose }: { item: GalleryItem; onClose: () => voi
               {item.category}
             </span>
             <span className="mono text-[11px] text-[var(--muted)]">
-              {item.policy} · {item.condition} · seed {item.seed}
+              {item.policy} · {item.condition} · seed {it... wait, item.seed}  // NO — careful: this is item.seed
             </span>
           </div>
           <button

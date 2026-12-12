@@ -4,11 +4,18 @@ import { useEffect, useState } from "react";
 import type { Timelapse } from "@/lib/types";
 import { outcomeColor, outcomeLabel } from "@/lib/types";
 import { fmt } from "@/lib/data";
+import type { FetchError } from "@/lib/data";
 import { usePlayback } from "./usePlayback";
 import { FlightView } from "./Player";
-import { Note, SectionHead, Spinner } from "./ui";
+import { DataMissing, Note, SectionHead, Spinner } from "./ui";
 
-export default function Timelapse({ data }: { data: Timelapse | null }) {
+export default function Timelapse({
+  data,
+  error,
+}: {
+  data: Timelapse | null;
+  error: FetchError | null;
+}) {
   const [idx, setIdx] = useState(0);
   const [playAll, setPlayAll] = useState(true);
   const ep = data?.episodes[idx] ?? null;
@@ -34,7 +41,18 @@ export default function Timelapse({ data }: { data: Timelapse | null }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [idx]);
 
-  if (!data) return <Spinner label="loading checkpoints" />;
+  if (!data) {
+    return (
+      <div>
+        <SectionHead index="03" kicker="Time-lapse" title="One million steps, one seed" />
+        {error?.status === 404 ? (
+          <DataMissing label="Time-lapse data" />
+        ) : (
+          <Spinner label="loading checkpoints" />
+        )}
+      </div>
+    );
+  }
 
   const firstLanding = data.episodes.findIndex((e) => e.outcome === "on_pad");
   const landedCount = data.episodes.filter((e) => e.outcome === "on_pad").length;
