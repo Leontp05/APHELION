@@ -11,10 +11,13 @@ export default function FlightDeck({
   registry,
   sel,
   setSel,
+  bundleOk,
 }: {
   registry: Registry;
   sel: { policy: string; condition: string; seed: number };
   setSel: (s: { policy: string; condition: string; seed: number }) => void;
+  /** null while the bundle probe is in flight; false = data bundle missing. */
+  bundleOk: boolean | null;
 }) {
   const { episode, error } = useEpisode(sel.policy, sel.condition, sel.seed);
   const total = episode?.frames.length ?? 0;
@@ -53,8 +56,22 @@ export default function FlightDeck({
         <div className="panel corner-brackets overflow-hidden">
           <div className="relative aspect-[3/2] w-full">
             {error && (
-              <div className="flex h-full items-center justify-center font-mono text-[12px] text-[var(--red)]">
-                no recording for this combination
+              <div className="flex h-full flex-col items-center justify-center gap-2 px-8 text-center font-mono text-[12px] leading-relaxed text-[var(--red)]">
+                {bundleOk === false
+                  ? "flight data not deployed"
+                  : error.status === 404
+                    ? "no recording for this combination"
+                    : `could not load flight (${error.message})`}
+                {bundleOk === false ? (
+                  <span className="text-[10.5px] text-[var(--faint)]">
+                    the web/public/data bundle is missing — push it once (README: Deploy on
+                    Vercel, step 1), then redeploy
+                  </span>
+                ) : error.status === 404 ? (
+                  <span className="text-[10.5px] text-[var(--faint)]">
+                    recorded seeds are 42, 7 and 1234 — for every policy and world
+                  </span>
+                ) : null}
               </div>
             )}
             {!episode && !error && <Spinner label="loading flight" />}
