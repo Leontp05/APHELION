@@ -9,7 +9,7 @@ domain randomization — then probe whether it actually understood anything.*
 [![three.js](https://img.shields.io/badge/three.js-WebGL-049EF0)](https://threejs.org/)
 [![Vercel](https://img.shields.io/badge/deploy-Vercel-black?logo=vercel)](#deploy-on-vercel-two-services-one-project)
 
-**Live demo:** *paste your `*.vercel.app` deployment URL on this line* — the whole project deploys
+**Live demo:** https://web-red-mu-22.vercel.app/ — the whole project deploys
 from this repo as two Vercel services; see [Deploy on Vercel](#deploy-on-vercel-two-services-one-project).
 
 ![APHELION mission control](docs/screenshots/hero.png)
