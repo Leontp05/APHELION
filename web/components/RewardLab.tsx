@@ -290,7 +290,7 @@ function CumChart({
       <path d={area} fill="url(#cumFill)" />
       <path d={path} fill="none" stroke="#ffb454" strokeWidth="1.6" />
       <line x1={x(index)} x2={x(index)} y1={4} y2={H - 4} stroke="rgba(255,255,255,0.25)" strokeDasharray="3 3" />
-      <circle cx={x(index)} cy={y(cum[index] ?? 0)} r="3.5" fill="#ffb454" stroke="#05070d" strokeWidth="1.5" />
+      <circle cx={x(index)} cy={y(cum[index] ?? 0)} r={3.5} fill="#ffb454" stroke="#05070d" strokeWidth="1.5" />
     </svg>
   );
 }

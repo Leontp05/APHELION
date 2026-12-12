@@ -155,7 +155,7 @@ function GalleryModal({ item, onClose }: { item: GalleryItem; onClose: () => voi
               {item.category}
             </span>
             <span className="mono text-[11px] text-[var(--muted)]">
-              {item.policy} · {item.condition} · seed {it... wait, item.seed}  // NO — careful: this is item.seed
+              {item.policy} · {item.condition} · seed {item.seed}
             </span>
           </div>
           <button
