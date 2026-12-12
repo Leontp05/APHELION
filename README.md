@@ -3,6 +3,17 @@
 *Teach a rocket to land with reinforcement learning, reward shaping, curriculum learning and
 domain randomization — then probe whether it actually understood anything.*
 
+[![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![Tests 97](https://img.shields.io/badge/tests-97%20passed-2EA44F)](#status)
+[![Next.js 16](https://img.shields.io/badge/Next.js-16-black?logo=nextdotjs)](https://nextjs.org/)
+[![three.js](https://img.shields.io/badge/three.js-WebGL-049EF0)](https://threejs.org/)
+[![Vercel](https://img.shields.io/badge/deploy-Vercel-black?logo=vercel)](#deploy-on-vercel-two-services-one-project)
+
+**Live demo:** *paste your `*.vercel.app` deployment URL on this line* — the whole project deploys
+from this repo as two Vercel services; see [Deploy on Vercel](#deploy-on-vercel-two-services-one-project).
+
+![APHELION mission control](docs/screenshots/hero.png)
+
 APHELION implements the [Rocket School build guide](docs/rocket-school-build-guide.md) and its
 [upgrade guide](docs/rocket-school-upgrade-guide.md) on top of Gymnasium's `LunarLander-v3`
 (Box2D), with stable-baselines3 PPO / RecurrentPPO, CPU only — and ships a custom
@@ -12,6 +23,16 @@ policies actually learned.
 > Naming fact: the perihelion is the point where a spacecraft is closest to the sun; the
 > **aphelion** is where it is farthest. This project is about closing that gap — deliberately,
 > with a rocket engine.
+
+## What this is, in 30 seconds
+
+| | |
+|---|---|
+| **The problem** | land a rocket (Gymnasium `LunarLander-v3`, Box2D) with PPO on CPU, using modular reward shaping, curriculum and domain randomization |
+| **The twist** | four trained policies: an honest reference plus **three deliberate reward-hacking demonstrations** (`hover_farm`, `no_fuel`, `suicide`) — what happens when you optimize the metric, not the goal |
+| **The rigor** | 97 tests, disjoint train/eval seed pools, Wilson CIs, and a regression snapshot that replays per-step reward terms to 1e-9 |
+| **The show** | a deployed mission-control web app (Next.js + three.js, WebAudio sound design) that replays all 84 recorded flights in 3D — every flight was flown by the real policy |
+| **Headline** | 0.99 on-pad on standard conditions — collapsing to 0.37 under wind the policy never saw in training |
 
 ## Status
 
@@ -25,6 +46,7 @@ policies actually learned.
 | U0 — `sb3-contrib` / Streamlit / anthropic / ObsStack assumptions | done |
 | U1 — stats layer (`stats.py`), seed pools, regression snapshot | done |
 | Mission-control web app — 3D WebGL episode replay + sound design (`web/`) | done |
+| Vercel deploy — two services, public `web` + internal Flask `app`, `APP_URL` binding | done |
 | Curriculum + domain-randomization experiments | pending (run `ablate`) |
 | pygame modes, probe, reward search, shield, Reward Golf | pending (upgrade guide U3–U8; the Streamlit plan was superseded by the web app) |
 
@@ -63,6 +85,16 @@ Stack: Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, three.js 
 filtered-noise engine rumble, RCS hisses, UI ticks and an ambient drone; no audio assets,
 unlocked on the first user gesture, mute state persisted.
 
+Screenshots of the real app, running on the committed data bundle:
+
+| Flight deck | Reward lab |
+|---|---|
+| ![Flight deck — 3D episode replay with telemetry HUD and camera modes](docs/screenshots/flight-deck.png) | ![Reward lab — per-step reward-term bars with live weight sliders](docs/screenshots/reward-lab.png) |
+| **Time-lapse** | **Compare** |
+| ![Time-lapse — the same seed flown by checkpoints from 0 to 1M steps](docs/screenshots/time-lapse.png) | ![Compare — outcome rates for 4 policies across 7 conditions](docs/screenshots/compare.png) |
+| **Policy map** | **Gallery** |
+| ![Policy map — action-probability heatmaps](docs/screenshots/policy-map.png) | ![Gallery — failure clips mined from evaluation logs](docs/screenshots/gallery.png) |
+
 | Tab | What it shows |
 |---|---|
 | Flight deck | 3D WebGL replay with chase / pad / orbit cameras: main + side thruster plumes, legs that light on ground contact, dust and debris particles, telemetry HUD, scrubber, outcome stamp |
@@ -88,7 +120,7 @@ The root [`vercel.json`](vercel.json) declares a two-service Vercel project ([se
 
 Deploy steps:
 
-1. Push the **data bundle** once (~6 MB: 84 episodes + maps + time-lapse + gallery) — regenerate with `python scripts/record_episodes.py` (needs local `runs/`), then `git add web/public/data && git commit -m "web: data bundle" && git push`. Without it the site still builds; the data tabs fetch `/data/*.json` and show their error states.
+1. The repo already contains the **data bundle** (~6 MB: 84 episodes + maps + time-lapse + gallery) under `web/public/data/`. After re-training, regenerate it with `python scripts/record_episodes.py` (needs local `runs/`) and commit the result. Without it the site still builds; the data tabs fetch `/data/*.json` and show their error states.
 2. Import the repo on Vercel with the project root at the **repo root** — Vercel reads `vercel.json` from there and builds both services.
 3. Local preview of both services together: `vercel dev` (it injects `APP_URL`; plain `npm run dev` will answer 503 on `/api/sim` by design).
 
@@ -119,14 +151,14 @@ claims will use 5 seeds.
 ## Findings so far (assumption tests, gymnasium 1.4.0 / Box2D 2.3.10)
 
 1. **`enable_wind=True` is not a no-op at `wind_power=0`.** Two envs built with the same seed and
-the same actions diverge from the first step. The wrapped stack therefore builds its reference
-envs with the same flag (`tests/unit/test_env_assumptions.py::test_wind_flag_changes_dynamics_even_at_zero_power`).
+   the same actions diverge from the first step. The wrapped stack therefore builds its reference
+   envs with the same flag (`tests/unit/test_env_assumptions.py::test_wind_flag_changes_dynamics_even_at_zero_power`).
 2. **`env.reset()` replaces the Box2D world**, so gravity patched *before* reset is silently
-discarded. The `Randomizer` sets gravity after `reset()`, and patches engine power *before*
-(the env reads the module constants during `reset`/`step`).
+   discarded. The `Randomizer` sets gravity after `reset()`, and patches engine power *before*
+   (the env reads the module constants during `reset`/`step`).
 3. **Module-level engine constants must be read once at import.** Reading them in a wrapper's
-`__init__` captures whatever a previous env in the same process left patched, and multipliers
-compound. `Randomizer` keeps pristine copies and restores them in a `finally` after every step.
+   `__init__` captures whatever a previous env in the same process left patched, and multipliers
+   compound. `Randomizer` keeps pristine copies and restores them in a `finally` after every step.
 
 ## Architecture
 
