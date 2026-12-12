@@ -3,28 +3,79 @@
 import { useEffect, useState } from "react";
 import type { Episode, GalleryItem, Maps, Registry, Timelapse } from "./types";
 
+/** A static-data fetch failed; `status` is the HTTP code (0 = network error). */
+export class FetchError extends Error {
+  constructor(
+    public url: string,
+    public status: number,
+  ) {
+    super(`${url}: ${status}`);
+    this.name = "FetchError";
+  }
+}
+
 async function getJson<T>(url: string): Promise<T> {
   const res = await fetch(url);
-  if (!res.ok) throw new Error(`${url}: ${res.status}`);
+  if (!res.ok) throw new FetchError(url, res.status);
   return res.json() as Promise<T>;
 }
 
-export function useRegistry(): Registry | null {
-  const [reg, setReg] = useState<Registry | null>(null);
+function useJson<T>(url: string): { data: T | null; error: FetchError | null } {
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState<FetchError | null>(null);
   useEffect(() => {
-    getJson<Registry>("/data/registry.json").then(setReg).catch(console.error);
+    let alive = true;
+    getJson<T>(url)
+      .then((d) => {
+        if (alive) setData(d);
+      })
+      .catch((e) => {
+        if (alive) setError(e instanceof FetchError ? e : new FetchError(url, 0));
+      });
+    return () => {
+      alive = false;
+    };
+  }, [url]);
+  return { data, error };
+}
+
+export const useRegistry = () => useJson<Registry>("/data/registry.json");
+export const useTimelapse = () => useJson<Timelapse>("/data/timelapse.json");
+export const useMaps = () => useJson<Maps>("/data/maps.json");
+export const useGallery = () => useJson<GalleryItem[]>("/data/gallery.json");
+
+/**
+ * Cheap probe for the committed data bundle: HEAD a file that always ships with
+ * it (maps.json). An episode 404 alone is ambiguous — an unrecorded seed 404s
+ * too — so the flight deck uses this probe to tell the two apart.
+ * Returns `null` while checking.
+ */
+export function useBundleAvailable(): boolean | null {
+  const [ok, setOk] = useState<boolean | null>(null);
+  useEffect(() => {
+    let alive = true;
+    fetch("/data/maps.json", { method: "HEAD" })
+      .then((res) => {
+        if (alive) setOk(res.ok);
+      })
+      .catch(() => {
+        if (alive) setOk(false);
+      });
+    return () => {
+      alive = false;
+    };
   }, []);
-  return reg;
+  return ok;
 }
 
 const episodeCache = new Map<string, Promise<Episode>>();
 
 export function useEpisode(policy: string, condition: string, seed: number): {
   episode: Episode | null;
-  error: string | null;
+  error: FetchError | null;
 } {
   const [episode, setEpisode] = useState<Episode | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<FetchError | null>(null);
   const key = `${policy}__${condition}__${seed}`;
 
   useEffect(() => {
@@ -36,37 +87,15 @@ export function useEpisode(policy: string, condition: string, seed: number): {
       p = getJson<Episode>(`/data/episodes/${key}.json`);
       episodeCache.set(key, p);
     }
-    p.then((e) => alive && setEpisode(e)).catch((e) => alive && setError(String(e)));
+    p.then((e) => alive && setEpisode(e)).catch((e) =>
+      alive && setError(e instanceof FetchError ? e : new FetchError(`/data/episodes/${key}.json`, 0)),
+    );
     return () => {
       alive = false;
     };
   }, [key]);
 
   return { episode, error };
-}
-
-export function useTimelapse(): Timelapse | null {
-  const [data, setData] = useState<Timelapse | null>(null);
-  useEffect(() => {
-    getJson<Timelapse>("/data/timelapse.json").then(setData).catch(console.error);
-  }, []);
-  return data;
-}
-
-export function useMaps(): Maps | null {
-  const [data, setData] = useState<Maps | null>(null);
-  useEffect(() => {
-    getJson<Maps>("/data/maps.json").then(setData).catch(console.error);
-  }, []);
-  return data;
-}
-
-export function useGallery(): GalleryItem[] | null {
-  const [data, setData] = useState<GalleryItem[] | null>(null);
-  useEffect(() => {
-    getJson<GalleryItem[]>("/data/gallery.json").then(setData).catch(console.error);
-  }, []);
-  return data;
 }
 
 /** World constants of the LunarLander viewport (20 x 13.33 world units). */

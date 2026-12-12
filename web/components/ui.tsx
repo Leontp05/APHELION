@@ -69,3 +69,22 @@ export function Spinner({ label = "loading" }: { label?: string }) {
     </div>
   );
 }
+
+/**
+ * Honest empty state for when the committed data bundle (web/public/data) is
+ * absent — e.g. the site was deployed before the bundle was pushed. The site
+ * itself is fine; the recorded flights just are not on this deployment.
+ */
+export function DataMissing({ label }: { label: string }) {
+  return (
+    <div className="panel p-10">
+      <div className="mono-label text-center !text-[var(--red)]">{label} not found</div>
+      <p className="mx-auto mt-4 max-w-[500px] text-center text-[12.5px] leading-relaxed text-[var(--faint)]">
+        The recorded-flight data bundle (web/public/data — 84 episodes, maps, time-lapse,
+        gallery) is not part of this deployment. It is pushed separately: see the README
+        section <span className="text-[var(--muted)]">Deploy on Vercel, step 1</span>. Push it
+        once, redeploy, reload.
+      </p>
+    </div>
+  );
+}

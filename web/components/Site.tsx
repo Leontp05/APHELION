@@ -11,13 +11,14 @@ import Compare from "./Compare";
 import PolicyMap from "./PolicyMap";
 import Gallery from "./Gallery";
 import { OrbitMark, Spinner } from "./ui";
-import { useEpisode, useMaps, useRegistry, useTimelapse } from "@/lib/data";
+import { useBundleAvailable, useEpisode, useMaps, useRegistry, useTimelapse } from "@/lib/data";
 
 export default function Site() {
   const [tab, setTab] = useState<Tab>("fly");
-  const registry = useRegistry();
-  const timelapse = useTimelapse();
-  const maps = useMaps();
+  const { data: registry, error: registryError } = useRegistry();
+  const { data: timelapse, error: timelapseError } = useTimelapse();
+  const { data: maps, error: mapsError } = useMaps();
+  const bundleOk = useBundleAvailable();
   const [sel, setSel] = useState({ policy: "full", condition: "standard", seed: 42 });
   const lab = useEpisode(sel.policy, sel.condition, sel.seed);
   const consoleRef = useRef<HTMLDivElement>(null);
@@ -29,15 +30,20 @@ export default function Site() {
 
   return (
     <>
-      <TopNav tab={tab} onTab={go} onFly={() => go("fly")} />
+      <TopNav tab={tab} onTab={go} onFly={() => go("fly")} dataReady={bundleOk} />
       <main>
         <Hero onFly={() => go("fly")} onLapse={() => go("lapse")} />
 
         <div ref={consoleRef} className="scroll-mt-24">
           <div className="mx-auto max-w-[1280px] px-5 py-14 md:px-8 md:py-16">
-            {!registry ? (
-              <Spinner label="loading registry" />
-            ) : (
+            {!registry && !registryError && <Spinner label="loading registry" />}
+            {registryError && (
+              <div className="panel p-10 text-center font-mono text-[12px] leading-relaxed text-[var(--red)]">
+                registry.json failed to load ({registryError.message}) — this deployment is
+                misconfigured. It is committed at web/public/data/registry.json; check the build.
+              </div>
+            )}
+            {registry && (
               <AnimatePresence mode="wait">
                 <motion.div
                   key={tab}
@@ -46,13 +52,20 @@ export default function Site() {
                   exit={{ opacity: 0, y: -8 }}
                   transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
                 >
-                  {tab === "fly" && <FlightDeck registry={registry} sel={sel} setSel={setSel} />}
-                  {tab === "lab" && (
-                    <RewardLab episode={lab.episode} loading={!lab.episode && !lab.error} error={lab.error} />
+                  {tab === "fly" && (
+                    <FlightDeck registry={registry} sel={sel} setSel={setSel} bundleOk={bundleOk} />
                   )}
-                  {tab === "lapse" && <Timelapse data={timelapse} />}
+                  {tab === "lab" && (
+                    <RewardLab
+                      episode={lab.episode}
+                      loading={!lab.episode && !lab.error}
+                      error={lab.error}
+                      bundleOk={bundleOk}
+                    />
+                  )}
+                  {tab === "lapse" && <Timelapse data={timelapse} error={timelapseError} />}
                   {tab === "compare" && <Compare registry={registry} />}
-                  {tab === "map" && <PolicyMap maps={maps} />}
+                  {tab === "map" && <PolicyMap maps={maps} error={mapsError} />}
                   {tab === "gallery" && <Gallery />}
                 </motion.div>
               </AnimatePresence>

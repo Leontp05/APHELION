@@ -19,10 +19,13 @@ export default function TopNav({
   tab,
   onTab,
   onFly,
+  dataReady,
 }: {
   tab: Tab;
   onTab: (t: Tab) => void;
   onFly: () => void;
+  /** Bundle probe: null = checking, false = web/public/data missing on this deployment. */
+  dataReady?: boolean | null;
 }) {
   const [muted, setMuted] = useState(false);
 
@@ -77,9 +80,20 @@ export default function TopNav({
             )}
             <span className="hidden sm:inline">{muted ? "MUTED" : "SOUND"}</span>
           </button>
-          <span className="hidden items-center gap-2 rounded-full border border-[var(--line)] px-3 py-1.5 font-mono text-[10px] tracking-[0.2em] text-[var(--muted)] sm:flex">
-            <span className="pulse-soft h-1.5 w-1.5 rounded-full bg-[var(--green)]" />
-            SIM READY
+          <span
+            className="hidden items-center gap-2 rounded-full border px-3 py-1.5 font-mono text-[10px] tracking-[0.2em] text-[var(--muted)] sm:flex"
+            style={{ borderColor: dataReady === false ? "rgba(255,92,114,0.4)" : "var(--line)" }}
+            title={
+              dataReady === false
+                ? "web/public/data bundle is not deployed — see README: Deploy on Vercel, step 1"
+                : "Recorded-flight data available"
+            }
+          >
+            <span
+              className="pulse-soft h-1.5 w-1.5 rounded-full"
+              style={{ background: dataReady === false ? "var(--red)" : "var(--green)" }}
+            />
+            {dataReady === false ? "DATA MISSING" : "SIM READY"}
           </span>
           <a
             href="https://github.com/Leontp05/APHELION"
